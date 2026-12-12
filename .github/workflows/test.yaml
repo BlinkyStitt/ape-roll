@@ -3,8 +3,9 @@ name: Test
 on:
   push:
     branches:
-      - main
-      - develop
+      - "main"
+      - "develop"
+      - "!main"
   pull_request:
 
 jobs:
