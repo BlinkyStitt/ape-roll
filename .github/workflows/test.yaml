@@ -3,19 +3,20 @@ name: Test
 on:
   push:
     branches:
-      - main
-      - develop
+      - "main"
+      - "develop"
+      - "!main"
   pull_request:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v1
 
       - name: Cache compiler installations
-        uses: actions/cache@v2
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.solcx
@@ -23,7 +24,7 @@ jobs:
           key: ${{ runner.os }}-compiler-cache
 
       - name: Set up python 3.10
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: 3.10.13
 
@@ -32,27 +33,31 @@ jobs:
         with:
           version: nightly
 
-      - name: Poetry
-        uses: abatilo/actions-poetry@v2.0.0
-        with:
-          poetry-version: 1.1.13
+      - name: Install Poetry in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/poetry"
+          "$RUNNER_TEMP/poetry/bin/python" -m pip install "poetry==1.8.5"
+          echo "POETRY=$RUNNER_TEMP/poetry/bin/poetry" >> "$GITHUB_ENV"
 
       - name: Install dependencies
-        run: poetry install
+        run: |
+          "$POETRY" install
+          # Ape 0.6 still imports pkg_resources.
+          "$POETRY" run python -m pip install "setuptools==80.9.0"
 
       - name: Install ape plugins
-        run: poetry run ape plugins install -y .
+        run: '"$POETRY" run ape plugins install -y .'
 
       - name: List networks
-        run: poetry run ape networks list
+        run: '"$POETRY" run ape networks list'
 
       - name: Compile Code
-        run: poetry run ape compile --size
+        run: '"$POETRY" run ape compile --size'
 
       - name: Run Tests
         env:
           ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
           WEB3_INFURA_PROJECT_ID: ${{ secrets.WEB3_INFURA_PROJECT_ID }}
           ONE_INCH_API_KEY: ${{ secrets.ONE_INCH_API_KEY }}
-        run: poetry run ape test --network ethereum:mainnet-fork
+        run: '"$POETRY" run ape test --network ethereum:mainnet-fork'
 
